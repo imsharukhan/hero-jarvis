@@ -1,86 +1,136 @@
+import time
+import os
 from huggingface_hub import InferenceClient
 from PIL import Image
 from dotenv import get_key
-import os
-from time import sleep
 
-# Load API key from .env file
-API_KEY = get_key(".env", "HuggingFaceAPIKey")
+print("🎨 Image Generation Engine Started")
 
-# Define Constants
-FOLDER_PATH = r"Data"
+# -------------------------------------------------
+# CONFIGURATION
+# -------------------------------------------------
 IMAGE_STATUS_FILE = r"Frontend\Files\ImageGeneration.data"
+OUTPUT_DIR = r"Frontend\Files\GeneratedImages"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Initialize Hugging Face Inference Client
-client = InferenceClient(
-    provider="together",
-    api_key=API_KEY
-)
+# -------------------------------------------------
+# WAIT FOR FILE
+# -------------------------------------------------
+while not os.path.exists(IMAGE_STATUS_FILE):
+    print("⏳ Waiting for ImageGeneration.data file...")
+    time.sleep(1)
 
-def open_images(prompt):
-    """ Opens generated images based on the given prompt. """
-    formatted_prompt = prompt.replace(" ", "_")
-    files = [os.path.join(FOLDER_PATH, f"{formatted_prompt}{i}.jpg") for i in range(1, 5)]
+while True:
+    with open(IMAGE_STATUS_FILE, "r") as f:
+        data = f.read().strip()
+    if data:
+        break
+    time.sleep(1)
 
-    for image_path in files:
-        try:
-            with Image.open(image_path) as img:
-                print(f"Opening Image: {image_path}")
-                img.show()
-                sleep(1)
-        except IOError as e:
-            print(f"Unable to open {image_path}: {e}")
+print(f"🚀 Found generation request: {data}")
 
-def generate_images(prompt):
-    """ Generate images using Hugging Face's InferenceClient. """
-    formatted_prompt = prompt.replace(" ", "_")
+# -------------------------------------------------
+# API CLIENT SETUP
+# -------------------------------------------------
+API_KEY = get_key(".env", "HUGGINGFACE_API_KEY")
+client = InferenceClient(api_key=API_KEY)
 
-    for i in range(1, 5):  # Generate 4 images
+# -------------------------------------------------
+# FUNCTIONS
+# -------------------------------------------------
+def generate_images(prompt: str):
+    """Generate 4 images for the given prompt."""
+    clean_prompt = prompt.replace("generate image", "").strip()
+    formatted_name = clean_prompt.replace(" ", "_")
+
+    for i in range(1, 5):
+        print(f"🧠 Generating image {i} for: {clean_prompt}")
         try:
             image = client.text_to_image(
-                prompt,
+                clean_prompt,
                 model="stabilityai/stable-diffusion-xl-base-1.0"
             )
-            
-            image_path = os.path.join(FOLDER_PATH, f"{formatted_prompt}{i}.jpg")
+            image_path = os.path.join(OUTPUT_DIR, f"{formatted_name}_{i}.jpg")
             image.save(image_path)
-            print(f"Image saved: {image_path}")
-
+            print(f"✅ Image saved: {image_path}")
         except Exception as e:
-            print(f"Error generating image {i}: {e}")
+            print(f"❌ Error generating image {i}: {e}")
+            continue
 
-def generate_and_open_images(prompt):
-    """ Runs the image generation and opens them. """
-    generate_images(prompt)
-    open_images(prompt)
 
-if __name__ == "__main__":
+def open_images(prompt: str):
+    """Open generated images one by one."""
+    clean_prompt = prompt.replace("generate image", "").strip()
+    formatted_name = clean_prompt.replace(" ", "_")
+
+    for i in range(1, 5):
+        image_path = os.path.join(OUTPUT_DIR, f"{formatted_name}_{i}.jpg")
+        if os.path.exists(image_path):
+            try:
+                with Image.open(image_path) as img:
+                    print(f"🖼️ Opening: {image_path}")
+                    img.show()
+                    time.sleep(1)
+            except Exception as e:
+                print(f"⚠️ Could not open {image_path}: {e}")
+        else:
+            print(f"⚠️ Missing: {image_path}")
+
+
+def reset_status_file():
+    """Reset ImageGeneration.data to prevent multiple triggers."""
+    with open(IMAGE_STATUS_FILE, "w") as f:
+        f.write("False, False")
+
+
+# -------------------------------------------------
+# MAIN LOOP
+# -------------------------------------------------
+def main():
+    print("🚀 Image Generation Engine Ready")
+
+    if not os.path.exists(IMAGE_STATUS_FILE):
+        print(f"❌ Status file missing: {IMAGE_STATUS_FILE}")
+        return
+
     while True:
         try:
-            if not os.path.exists(IMAGE_STATUS_FILE):
-                print(f"File not found: {IMAGE_STATUS_FILE}")
-                break
-
             with open(IMAGE_STATUS_FILE, "r") as f:
                 data = f.read().strip()
 
             if not data:
-                sleep(1)
+                time.sleep(1)
                 continue
 
-            prompt, status = data.split(",")
+            try:
+                prompt, status = data.split(",", 1)
+            except ValueError:
+                print("⚠️ Invalid data format in ImageGeneration.data")
+                time.sleep(1)
+                continue
 
-            if status.strip().lower() == "true":
-                print("Generating Images...")
-                generate_and_open_images(prompt)
+            prompt = prompt.strip()
+            status = status.strip().lower()
 
-                with open(IMAGE_STATUS_FILE, "w") as f:
-                    f.write("False, False")
-                
-                break  # Exit after generating images
+            if status == "true":
+                print(f"🎨 Starting image generation for: {prompt}")
 
-            sleep(1)
+                # ✅ Immediately reset to stop repeated triggers
+                reset_status_file()
+
+                # ✅ Generate & show images ONCE
+                generate_images(prompt)
+                open_images(prompt)
+
+                print("✅ Image generation completed successfully!")
+                break  # ✅ Exit after one run
+
+            time.sleep(1)
 
         except Exception as e:
-            print(f"Error: {e}")
-            sleep(1)
+            print(f"⚠️ Unexpected error: {e}")
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()

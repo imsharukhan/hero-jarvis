@@ -84,14 +84,15 @@ def FirstLayerDMM(prompt: str = "test"):
 
     # Create a streaming chat session with the Cohere model.
     stream = co.chat_stream(
-        model="command-r-plus",  # Specify the Cohere model to use.
-        message=prompt,  # Pass the user's query.
-        temperature=0.7,  # Set the creativity level of the model.
-        chat_history=ChatHistory,  # Provide the predefined chat history for context.
-        prompt_truncation="OFF",  # Ensure the prompt is not truncated.
-        connectors=[],  # No additional connectors are used.
-        preamble=preamble  # Pass the detailed instruction preamble.
+        model="command-a-03-2025",   # ✅ Use current supported model
+        message=prompt,
+        temperature=0.7,
+        chat_history=ChatHistory,
+        prompt_truncation="OFF",
+        connectors=[],
+        preamble=preamble
     )
+
 
     # Initialize an empty string to store the generated response.
     response = ""

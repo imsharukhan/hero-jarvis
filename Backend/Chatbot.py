@@ -49,7 +49,7 @@ def RealtimeInformation():
     second = current_date_time.strftime("%S")
 
     data = f"Please use this real-time information if needed, \n"
-    data += f"Date: {date} \nDate: {date}\nMonth: {month}\nYear: {year}\n"
+    data += f"Day: {day}\nDate: {date}\nMonth: {month}\nYear: {year}\n"
     data += f"Time: {hour} hours:{minute} minutes:{second} seconds.\n"
     return data
 
@@ -60,46 +60,59 @@ def AnswerModifier(Answer):
     return modified_answer
 
 def Chatbot(Query):
-    """This function is used to answer the user's query."""
-
     try:
         with open(r"Data\ChatLog.json", "r") as f:
             messages = load(f)
-        
-        messages.append({"role": "user", "content": f"{Query}"})
+        messages.append({"role": "user", "content": Query})
 
-
-        completion = client.chat.completions.create(
-            model="llama3-70b-8192",
-            messages=SystemChatBot + [{"role": "system", "content": RealtimeInformation()}] + messages,
-            max_tokens=1024,
-            temperature=0.7,
-            top_p=1,
-            stream=True,
-            stop=None
-        )
+        # Try primary model
+        try:
+            print("✅ Trying model: openai/gpt-oss-20B")
+            completion = client.chat.completions.create(
+                model="openai/gpt-oss-20B",
+                messages=SystemChatBot + [{"role": "system", "content": RealtimeInformation()}] + messages,
+                max_tokens=1024,
+                temperature=0.7,
+                top_p=1,
+                stream=True,
+                stop=None,
+                # optionally a timeout param if supported, e.g. timeout=10
+            )
+        except Exception as e1:
+            print(f"⚠️ Primary model failed: {e1}")
+            print("🔄 Trying fallback model: openai/gpt-oss-120B")
+            completion = client.chat.completions.create(
+                model="openai/gpt-oss-120B",
+                messages=SystemChatBot + [{"role": "system", "content": RealtimeInformation()}] + messages,
+                max_tokens=1024,
+                temperature=0.7,
+                top_p=1,
+                stream=True,
+                stop=None,
+                # timeout=10
+            )
 
         Answer = ""
-
         for chunk in completion:
-            if chunk.choices[0].delta.content:
-                Answer += chunk.choices[0].delta.content
+            delta = getattr(chunk.choices[0], "delta", None)
+            if delta and getattr(delta, "content", None):
+                Answer += delta.content
 
         Answer = Answer.replace("</s", "")
-
-
         messages.append({"role": "assistant", "content": Answer})
 
         with open(r"Data\ChatLog.json", "w") as f:
             dump(messages, f, indent=4)
 
         return AnswerModifier(Answer=Answer)
-    
+
     except Exception as e:
         print(f"Error: {e}")
         with open(r"Data\ChatLog.json", "w") as f:
             dump([], f, indent=4)
-        return Chatbot(Query)
+        return "Sorry, something went wrong."
+
+
     
 
 if __name__ == "__main__":

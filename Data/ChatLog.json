@@ -1,1 +1,162 @@
-
+[
+    {
+        "role": "user",
+        "content": "Hey can you understand what i am saying?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can understand what you're saying, Sharuk."
+    },
+    {
+        "role": "user",
+        "content": "What is your name?"
+    },
+    {
+        "role": "assistant",
+        "content": "Jarvis."
+    },
+    {
+        "role": "user",
+        "content": "Can you speak with me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can speak with you."
+    },
+    {
+        "role": "user",
+        "content": "Can you hear me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can hear you."
+    },
+    {
+        "role": "user",
+        "content": "Can you hear me jarvis?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can hear you."
+    },
+    {
+        "role": "user",
+        "content": "What's your name jarvis?"
+    },
+    {
+        "role": "assistant",
+        "content": "Jarvis."
+    },
+    {
+        "role": "user",
+        "content": "Full form of tbk."
+    },
+    {
+        "role": "assistant",
+        "content": ""
+    },
+    {
+        "role": "user",
+        "content": "Hey can you hear me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can hear you."
+    },
+    {
+        "role": "user",
+        "content": "Can you speak with me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can speak with you."
+    },
+    {
+        "role": "user",
+        "content": "Then why i can't hear your voice?"
+    },
+    {
+        "role": "assistant",
+        "content": "I\u2019m a text\u2011based chatbot, so I can respond in writing but don\u2019t have a voice output."
+    },
+    {
+        "role": "user",
+        "content": "What is mean by tbk?"
+    },
+    {
+        "role": "assistant",
+        "content": "**TBK** can stand for a few different things, depending on the context:\n\n| Context | Likely meaning |\n|---------|----------------|\n| Indonesian corporate names | **\u201cTerbuka\u201d** \u2013 indicates a publicly\u2011listed company (e.g., PT. XYZ\u202fTbk) |\n| Informal shorthand | **\u201cTo Be Known\u201d** \u2013 often used in lists or notes where the name is not yet decided |\n| Medical/clinical | **\u201cToxic\u2011Bacterial Keratitis\u201d** \u2013 a rare eye infection (rare usage) |\n| Other specialized fields | Could be a specific acronym in a niche industry (e.g., \u201cTotal Body Kinetics\u201d) |\n\nIf you have a specific industry or sentence in mind, let me know and I can narrow it down further."
+    },
+    {
+        "role": "user",
+        "content": "No not tbj tbk."
+    },
+    {
+        "role": "assistant",
+        "content": "TBJ can mean different things depending on the context. Here are a few common interpretations:\n\n| Context | Likely full form |\n|---------|------------------|\n| Informal slang | **\u201cThe Big J\u201d** \u2013 a nickname or joke |\n| Corporate (Indian) | **\u201cTata Group\u201d** (sometimes used informally as a shorthand) |\n| Aviation | **\u201cTurbine\u2011Breeze Jet\u201d** \u2013 a model code used in some air\u2011traffic documents |\n| Medical | **\u201cToxic\u2011Bacterial Jejunitis\u201d** \u2013 a rare intestinal infection (rare usage) |\n\nIf you have a specific industry or sentence in mind, let me know and I can narrow it down further."
+    },
+    {
+        "role": "user",
+        "content": "Tvk is there what is mean weather?"
+    },
+    {
+        "role": "assistant",
+        "content": ""
+    },
+    {
+        "role": "user",
+        "content": "Hey can you hear me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can hear you."
+    },
+    {
+        "role": "user",
+        "content": "What are you doing?"
+    },
+    {
+        "role": "assistant",
+        "content": "I\u2019m here to chat and help with your questions."
+    },
+    {
+        "role": "user",
+        "content": "Hey can you hear me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can hear you."
+    },
+    {
+        "role": "user",
+        "content": "What is the t-shirt colour i am wearing?"
+    },
+    {
+        "role": "assistant",
+        "content": "I\u2019m not able to see you, so I don\u2019t know the color of your t\u2011shirt."
+    },
+    {
+        "role": "user",
+        "content": "Why you can't see me?"
+    },
+    {
+        "role": "assistant",
+        "content": "I\u2019m a text\u2011based AI, so I don\u2019t have a camera or visual input to see you."
+    },
+    {
+        "role": "user",
+        "content": "Would you generate image for me."
+    },
+    {
+        "role": "assistant",
+        "content": "Sure! What would you like the image to depict?"
+    },
+    {
+        "role": "user",
+        "content": "Can you hear me?"
+    },
+    {
+        "role": "assistant",
+        "content": "Yes, I can hear you."
+    }
+]

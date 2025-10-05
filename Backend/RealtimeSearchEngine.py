@@ -1,114 +1,130 @@
-from googlesearch import search
-from groq import Groq
-from json import load, dump
-import datetime
+import requests
+from bs4 import BeautifulSoup
 from dotenv import dotenv_values
 
-env_vars = dotenv_values(".env")
-
-
-Username = env_vars.get("Username")
-Assistantname = env_vars.get("Assistantname")
-GroqAPIKey = env_vars.get("GroqAPIKey")
-
-client = Groq(api_key=GroqAPIKey)
-
-
-System = f"""Hello, I am {Username}, You are a very accurate and advanced AI chatbot named {Assistantname} which has real-time up-to-date information from the internet.
-*** Provide Answers In a Professional Way, make sure to add full stops, commas, question marks, and use proper grammar.***
-*** Just answer the question from the provided data in a professional way. ***"""
-
-
+# Try to import SerpAPI client if available
 try:
-    with open(r"Data\ChatLog.json", "r") as f:
-        messages = load(f)
-except:
-    with open(r"Data\ChatLog.json", "w") as f:
-        dump([], f)
+    from serpapi import GoogleSearch
+    SERPAPI_AVAILABLE = True
+except ImportError:
+    SERPAPI_AVAILABLE = False
 
 
-def GoogleSearch(query):
-    """This function is used to search the internet for the given query."""
+class RealtimeSearchEngine:
+    """
+    Search engine that tries SerpAPI first and falls back to Google scraping.
+    """
 
-    results = list(search(query, advanced=True, num_results=5))
-    Answer = f"The search results for {query} are: \n[start]\n"
+    def __init__(self):
+        env = dotenv_values(".env")
+        self.SERPAPI_KEY = env.get("SERPAPI_KEY")
+        self.available = SERPAPI_AVAILABLE and bool(self.SERPAPI_KEY)
 
-    for i in results:
-        Answer += f"Title: {i.title}\nDescription: {i.description}\n\n"
+    # ---------- SerpAPI Search ----------
+    def _search_serpapi(self, query: str, num_results: int = 5):
+        """
+        Search using SerpAPI (Google engine).
+        """
+        if not self.available:
+            return None
 
-    Answer += "[end]"
-    print(Answer)
-    return Answer
+        params = {
+            "q": query,
+            "api_key": self.SERPAPI_KEY,
+            "num": num_results
+        }
+        try:
+            search = GoogleSearch(params)
+            result = search.get_dict()
+            organic = result.get("organic_results", [])
+            out = []
+            for r in organic:
+                out.append({
+                    "title": r.get("title", ""),
+                    "link": r.get("link", ""),
+                    "snippet": r.get("snippet", "")
+                })
+            return out
+        except Exception as e:
+            print(f"⚠️ SerpAPI error: {e}")
+            return None
 
-def AnswerModifier(Answer):
-    lines = Answer.split("\n")
-    non_empty_lines = [line for line in lines if line.strip()]
-    modified_answer = "\n".join(non_empty_lines)
-    return modified_answer
+    # ---------- Scraping Fallback ----------
+    def _search_scrape(self, query: str, num_results: int = 5):
+        """
+        Fallback: Scrape Google search results using requests + BeautifulSoup.
+        """
+        try:
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+            }
+            url = f"https://www.google.com/search?q={requests.utils.quote(query)}&num={num_results}"
+            res = requests.get(url, headers=headers, timeout=10)
+            if res.status_code != 200:
+                print("Google returned error:", res.status_code)
+                return []
 
-SystemChatBot = [
-    {"role": "system", "content": System},
-    {"role": "user", "content": "Hi"},
-    {"role": "assistant", "content": "Hello, how can I help you?"}
-]
-            
+            soup = BeautifulSoup(res.text, "html.parser")
+            results = []
+            for g in soup.select("div.g"):
+                title_tag = g.select_one("h3")
+                link_tag = g.select_one("a")
+                snippet_tag = g.select_one(".VwiC3b")
+                if title_tag and link_tag:
+                    results.append({
+                        "title": title_tag.get_text(),
+                        "link": link_tag["href"],
+                        "snippet": snippet_tag.get_text() if snippet_tag else ""
+                    })
+                if len(results) >= num_results:
+                    break
+            return results
+        except Exception as e:
+            print(f"⚠️ Scraping error: {e}")
+            return []
 
-def Information():
-    data = ""
-    current_date_time = datetime.datetime.now()
-    day = current_date_time.strftime("%A")
-    date = current_date_time.strftime("%d")
-    month = current_date_time.strftime("%B")
-    year = current_date_time.strftime("%Y")
-    hour = current_date_time.strftime("%H")
-    minute = current_date_time.strftime("%M")
-    second = current_date_time.strftime("%S")
-    data += f"Please use this real-time information if needed:\n"
-    data += f"Day: {day}\n"
-    data += f"Date: {date}\n"
-    data += f"Month: {month}\n"
-    data += f"Year: {year}\n"
-    data += f"Time: {hour} hours, {minute} minutes, {second} seconds.\n"
-    return data
+    # ---------- Main Unified Search ----------
+    def search(self, query: str, num_results: int = 5):
+        """
+        Unified search interface.
+        1. Try SerpAPI first.
+        2. Fallback to scraping if not available or empty.
+        """
+        results = self._search_serpapi(query, num_results)
+        if results:
+            return results
 
-def RealtimeSearchEngine(prompt):
-    global SystemChatBot, messages
+        print("⚠️ Falling back to scraping...")
+        return self._search_scrape(query, num_results)
 
-    with open(r"Data\ChatLog.json", "r") as f:
-        messages = load(f)
 
-    messages.append({"role": "user", "content": f"{prompt}"})
+# ---------- Wrapper Function for Main.py ----------
+def search_query(query: str, num_results: int = 3) -> str:
+    """
+    Wrapper function for backward compatibility with Main.py.
+    Returns a short summarized answer string.
+    """
+    engine = RealtimeSearchEngine()
+    results = engine.search(query, num_results=num_results)
 
-    SystemChatBot.append({"role": "system", "content": GoogleSearch(prompt)})
+    if not results:
+        return "I'm sorry, I couldn't find any information about that."
 
-    completion = client.chat.completions.create(
-        model="llama3-70b-8192",
-        messages=SystemChatBot + [{"role": "system", "content": Information()}] + messages,
-        max_tokens=2048,
-        temperature=0.7,
-        top_p=1,
-        stream=True,
-        stop=None
-    )
+    # Combine results into a short readable summary
+    summary = []
+    for r in results[:num_results]:
+        snippet = r.get("snippet") or r.get("title")
+        summary.append(snippet)
+    return " ".join(summary)
 
-    Answer = ""
-    
 
-    for chunk in completion:
-        if chunk.choices[0].delta.content:
-            Answer += chunk.choices[0].delta.content
-
-    Answer = Answer.replace("</s", "")
-
-    messages.append({"role": "assistant", "content": Answer})
-    
-    with open(r"Data\ChatLog.json", "w") as f:
-        dump(messages, f, indent=4)
-
-    SystemChatBot.pop()
-    return AnswerModifier(Answer=Answer)
-
+# ---------- For direct testing ----------
 if __name__ == "__main__":
+    print("🔍 Realtime Search Engine Test Mode")
+    engine = RealtimeSearchEngine()
     while True:
-        prompt = input("Enter your query: ")
-        print(RealtimeSearchEngine(prompt))
+        q = input("Search: ")
+        if q.lower().strip() == "quit":
+            break
+        answer = search_query(q)
+        print(f"\n🧠 Answer:\n{answer}\n")

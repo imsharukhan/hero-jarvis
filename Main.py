@@ -10,11 +10,11 @@ from Frontend.GUI import (
     GetAssistantStatus
 )
 from Backend.Model import FirstLayerDMM
-from Backend.RealtimeSearchEngine import RealtimeSearchEngine
+from Backend.RealtimeSearchEngine import search_query
 from Backend.Automation import Automation
 from Backend.SpeechToText import SpeechRecognition
 from Backend.Chatbot import Chatbot
-from Backend.TextToSpeech import TextToSpeech
+from Backend.TextToSpeech import async_TextToSpeech  # ✅ using async version
 from Backend.screen_analysis import analyze_once as analyze_screen_once
 from Backend.CameraAnalysis import analyze_once as analyze_camera_once
 
@@ -25,6 +25,7 @@ import subprocess
 import os
 import threading
 import json
+import asyncio
 
 
 env_vars = dotenv_values(".env")
@@ -32,15 +33,15 @@ Username = env_vars.get("Username")
 Assistantname = env_vars.get("Assistantname")
 DefaultMessage = f'''{Username} : Hello {Assistantname}, How are you?
 {Assistantname} : Welcome {Username}, I am doing well. How may I help you?'''
-subprocess = []
+subprocesses = []
 Functions = ["open", "close", "play", "system", "content", "google search", "youtube search"]
+
 
 def ShowDefaultChatIfNoChats():
     File = open(r'Data\ChatLog.json', "r", encoding="utf-8")
-    if len(File.read())<5:
+    if len(File.read()) < 5:
         with open(TempDirectoryPath('Database.data'), "w", encoding="utf-8") as file:
             file.write("")
-
         with open(TempDirectoryPath('Responses.data'), "w", encoding="utf-8") as file:
             file.write(DefaultMessage)
 
@@ -49,6 +50,7 @@ def ReadChatLogJson():
     with open(r'Data\ChatLog.json', "r", encoding="utf-8") as file:
         chatlog_data = json.load(file)
     return chatlog_data
+
 
 def ChatLogIntegration():
     json_data = ReadChatLogJson()
@@ -65,16 +67,18 @@ def ChatLogIntegration():
     with open(TempDirectoryPath('Database.data'), "w", encoding="utf-8") as file:
         file.write(AnswerModifier(formatted_chatlog))
 
+
 def ShowChatsOnGUI():
     File = open(TempDirectoryPath('Database.data'), "r", encoding="utf-8")
     Data = File.read()
-    if len(str(Data))>0:
+    if len(str(Data)) > 0:
         lines = Data.split("\n")
         result = '\n'.join(lines)
         File.close()
         File = open(TempDirectoryPath('Responses.data'), "w", encoding="utf-8")
         File.write(result)
         File.close()
+
 
 def InitialExecution():
     SetMicrophoneStatus("False")
@@ -83,10 +87,14 @@ def InitialExecution():
     ChatLogIntegration()
     ShowChatsOnGUI()
 
+
 InitialExecution()
 
-def MainExecution():
 
+# ---------------------------------------------------
+# ✅ ASYNC MAIN EXECUTION FUNCTION
+# ---------------------------------------------------
+async def MainExecution():
     TaskExecution = False
     ImageExecution = False
     ImageGenerationQuery = ""
@@ -112,105 +120,130 @@ def MainExecution():
         if "generate" in queries:
             ImageGenerationQuery = str(queries)
             ImageExecution = True
-        if "analyze screen" in queries or "analyse screen" in queries or "analyzed screen" in queries or "what is on my screen" in queries or "what's on my screen" in queries:
+
+        if any(k in queries for k in [
+            "analyze screen", "analyse screen", "analyzed screen",
+            "what is on my screen", "what's on my screen"
+        ]):
             SetAssistantStatus("Analyzing screen...")
             analysis = analyze_screen_once()
             if analysis:
                 ShowTextToScreen(f"{Assistantname} : {analysis}")
                 SetAssistantStatus("Answering...")
-                TextToSpeech(analysis)
+                await async_TextToSpeech(analysis)
             SetAssistantStatus("Available...")
             return True
-        if "analyze camera" in queries or "analysing camera" in queries or "Analyzing camera" in queries or "analyse camera" in queries or "analyzed camera" in queries or "what is on my camera" in queries or "what's on my camera" in queries:
+
+        if any(k in queries for k in [
+            "analyze camera", "analysing camera", "Analyzing camera",
+            "analyse camera", "analyzed camera",
+            "what is on my camera", "what's on my camera"
+        ]):
             SetAssistantStatus("Analyzing camera...")
             analysis = analyze_camera_once()
             if analysis:
                 ShowTextToScreen(f"{Assistantname} : {analysis}")
                 SetAssistantStatus("Answering...")
-                TextToSpeech(analysis)
+                await async_TextToSpeech(analysis)
             SetAssistantStatus("Available...")
             return True
 
     for queries in Decision:
-        if TaskExecution == False:
-            if any(queries.startswith(func) for func in Functions):
-                run(Automation(list(Decision)))
-                TaskExecution = True
+        if not TaskExecution and any(queries.startswith(func) for func in Functions):
+            run(Automation(list(Decision)))
+            TaskExecution = True
 
-    if ImageExecution == True:
+    # ---------------------------------------------------
+    # 🛑 FIXED IMAGE GENERATION SECTION
+    # ---------------------------------------------------
+    if ImageExecution:
+        image_status_path = r"Frontend\Files\ImageGeneration.data"
+        os.makedirs(os.path.dirname(image_status_path), exist_ok=True)
 
-        with open(r"Frontend\Files\ImageGeneration.data", "w") as file:
-            file.write(f"{ImageGenerationQuery}, True")
 
-        try:
-            p1 = subprocess.Popen(['python', r'Backend\ImageGeneration.py'],
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  stdin=subprocess.PIPE, shell=False)
-            subprocess.append(p1)
+        # Read current status (if exists)
+        current_data = ""
+        if os.path.exists(image_status_path):
+            with open(image_status_path, "r") as f:
+                current_data = f.read().strip()
 
-        except Exception as e:
-            print(f"Error startinf ImageGeneration.py: {e}")
+        # Only trigger if not already active
+        if "True" not in current_data:
+            print("🖼 Triggering Image Generation once...")
+            with open(image_status_path, "w") as f:
+                f.write(f"{ImageGenerationQuery}, True")
 
+            try:
+                p1 = subprocess.Popen(
+                    ['python', r'Backend\ImageGeneration.py'],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    stdin=subprocess.PIPE, shell=False
+                )
+                subprocesses.append(p1)
+                # Give generator a moment to start and reset status
+                await asyncio.sleep(5)
+            except Exception as e:
+                print(f"Error starting ImageGeneration.py: {e}")
+        else:
+            print("⚠️ Image generation already running — skipping duplicate trigger.")
+        return True
+    # ---------------------------------------------------
 
     if G and R or R:
         SetAssistantStatus("Searching...")
-        Answer = RealtimeSearchEngine(QueryModifier(Merged_query))
+        Answer = search_query(QueryModifier(Merged_query))
         ShowTextToScreen(f"{Assistantname} : {Answer}")
         SetAssistantStatus("Answering...")
-        TextToSpeech(Answer)
+        await async_TextToSpeech(Answer)
         return True
-    
+
     else:
         for Queries in Decision:
-
             if "general" in Queries:
                 SetAssistantStatus("Thinking...")
                 QueryFinal = Queries.replace("general ", "")
                 Answer = Chatbot(QueryModifier(QueryFinal))
                 ShowTextToScreen(f"{Assistantname} : {Answer}")
                 SetAssistantStatus("Answering...")
-                TextToSpeech(Answer)
+                await async_TextToSpeech(Answer)
                 return True
-            
+
             elif "realtime" in Queries:
                 SetAssistantStatus("Searching...")
                 QueryFinal = Queries.replace("realtime ", "")
-                Answer = RealtimeSearchEngine(QueryModifier(QueryFinal))
+                Answer = search_query(QueryModifier(QueryFinal))
                 ShowTextToScreen(f"{Assistantname} : {Answer}")
                 SetAssistantStatus("Answering...")
-                TextToSpeech(Answer)
+                await async_TextToSpeech(Answer)
                 return True
-            
+
             elif "exit" in Queries:
                 QueryFinal = "Okay, Bye"
                 Answer = Chatbot(QueryModifier(QueryFinal))
                 ShowTextToScreen(f"{Assistantname} : {Answer}")
                 SetAssistantStatus("Answering...")
-                TextToSpeech(Answer)
+                await async_TextToSpeech(Answer)
                 SetAssistantStatus("Answering...")
                 os._exit(1)
 
 
+# ---------------------------------------------------
+# THREADING SETUP
+# ---------------------------------------------------
 def FirstThread():
-
     while True:
-
         CurrentStatus = GetMicrophoneStatus()
-
         if CurrentStatus == "True":
-            MainExecution()
+            asyncio.run(MainExecution())
         else:
             AIStatus = GetAssistantStatus()
-
             if "Available..." in AIStatus:
                 sleep(0.1)
-
             else:
                 SetAssistantStatus("Available...")
 
 
 def SecondThread():
-
     GraphicalUserInterface()
 
 
@@ -218,5 +251,3 @@ if __name__ == "__main__":
     thread2 = threading.Thread(target=FirstThread, daemon=True)
     thread2.start()
     SecondThread()
-        
-                
